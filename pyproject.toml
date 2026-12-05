@@ -1,0 +1,42 @@
+[project]
+name = "headroom"
+version = "0.1.0"
+description = "Self-hosted dashboard of remaining AI coding usage limits"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.1",
+    "uvicorn>=0.55.0",
+]
+
+[project.scripts]
+headroom-collect = "headroom.collector:main"
+headroom-statusline = "headroom.statusline:main"
+headroom-web = "headroom.web:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.0",
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "linux: exercises the Linux platform implementation; skipped on other operating systems",
+]

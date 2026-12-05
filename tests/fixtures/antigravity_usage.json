@@ -1,0 +1,66 @@
+{
+  "conversation_id": "",
+  "status": "SUCCESS",
+  "response": "Redacted summary.",
+  "duration_seconds": 3,
+  "num_turns": 0,
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "thinking_tokens": 0,
+    "cache_read_tokens": 0,
+    "total_tokens": 0
+  },
+  "command": {
+    "name": "usage",
+    "data": {
+      "description": "Redacted description.",
+      "groups": [
+        {
+          "name": "Gemini models",
+          "description": "Redacted description.",
+          "buckets": [
+            {
+              "id": "gemini-weekly",
+              "name": "Gemini weekly allowance",
+              "description": "Redacted description.",
+              "window": "weekly",
+              "remaining_fraction": 0.59,
+              "reset_time": "2026-12-08T21:24:02Z"
+            },
+            {
+              "id": "gemini-5h",
+              "name": "Gemini 5-hour allowance",
+              "description": "Redacted description.",
+              "window": "5h",
+              "remaining_fraction": 0.38,
+              "reset_time": "2026-12-03T20:02:00Z"
+            }
+          ]
+        },
+        {
+          "name": "Third-party models",
+          "description": "Redacted description.",
+          "buckets": [
+            {
+              "id": "3p-weekly",
+              "name": "Third-party weekly allowance",
+              "description": "Redacted description.",
+              "window": "weekly",
+              "remaining_fraction": 0.667,
+              "reset_time": "2026-12-09T08:00:00Z"
+            },
+            {
+              "id": "3p-5h",
+              "name": "Third-party 5-hour allowance",
+              "description": "Redacted description.",
+              "window": "5h",
+              "remaining_fraction": 0.875,
+              "reset_time": "2026-12-03T22:30:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# Template: scripts/install-units.sh fills in the checkout path (see docs/install.md).
+[Unit]
+Description=Headroom (web service on 127.0.0.1 with its 10-minute collection schedule)
+
+[Service]
+WorkingDirectory=@CHECKOUT@
+# The collector runs as a child of this service; codex and agy are usually in ~/.local/bin.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-%h/.config/headroom/env
+ExecStart=@CHECKOUT@/.venv/bin/headroom-web
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+# State files and anything the collector's CLIs create stay owner-only.
+UMask=0077
+
+[Install]
+WantedBy=default.target

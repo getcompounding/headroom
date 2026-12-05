@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Headroom</title>
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0D0E10">
+<meta name="apple-mobile-web-app-title" content="Headroom">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/SpaceGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js"></script>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.5-5.5"/></svg>
+      </div>
+      <div>
+        <h1 class="title">Headroom</h1>
+        <div class="subtitle" id="subtitle" aria-live="polite">Loading…</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="segmented" role="group" aria-label="Show percentages as">
+        <button type="button" id="mode-left" aria-pressed="true">Left</button>
+        <button type="button" id="mode-used" aria-pressed="false">Used</button>
+      </div>
+      <button type="button" class="icon-button" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="icon-sun" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon-moon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+      <button type="button" class="icon-button" id="refresh" aria-label="Refresh now">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="cards" id="cards" aria-label="Accounts"></section>
+
+  <footer class="key">
+    <span><span class="dot dot-ok"></span>Over 40% left</span>
+    <span><span class="dot dot-low"></span>15–40% left</span>
+    <span><span class="dot dot-crit"></span>Under 15% left</span>
+  </footer>
+</div>
+
+<template id="card-template">
+  <article class="card">
+    <div class="card-head">
+      <div class="tile" aria-hidden="true"><img alt="" width="24" height="24" /></div>
+      <h2 class="card-title"></h2>
+      <span class="banked"></span>
+    </div>
+    <div class="stale" hidden></div>
+    <div class="five">
+      <div class="label">5-hour window</div>
+      <div class="five-row">
+        <div class="five-value"><span class="big num"></span><span class="word"></span></div>
+        <div class="countdown"></div>
+      </div>
+      <div class="bar bar-five"><div class="fill"></div></div>
+      <div class="reset-line"></div>
+    </div>
+    <div class="weekly">
+      <div class="weekly-row">
+        <div class="label">Weekly limit</div>
+        <div class="weekly-value"><span class="small num"></span><span class="word"></span></div>
+      </div>
+      <div class="bar bar-weekly"><div class="fill"></div></div>
+      <div class="weekly-foot"><span class="reset-line"></span><span class="countdown"></span></div>
+    </div>
+  </article>
+</template>
+</body>
+</html>
