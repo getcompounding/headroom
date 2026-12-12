@@ -18,7 +18,7 @@ headroom-web = "headroom.web:main"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.0",
+    "httpx2>=2.18.1",
     "pytest>=8",
     "ruff>=0.8",
 ]
