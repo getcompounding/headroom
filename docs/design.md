@@ -241,8 +241,9 @@ records. Guard: accept only if `status == "SUCCESS"`, `num_turns == 0` and
 `command.name == "usage"`; otherwise both records fail with `"unexpected response"` and
 there is no retry in that run.
 
-`command.data.groups[].buckets[]` each have `id`, `window`, `remaining_fraction` (0–1),
-`reset_time` (ISO). Select by `id` and check `window`; never by list position:
+`command.data.groups[].buckets[]` each have `id`, `window`, `remaining_fraction` (0–1)
+and, except for an unused pool in agy ≥ 1.5.30, `reset_time` (ISO). Select by `id` and
+check `window`; never by list position:
 
 | Record | `fiveHour` bucket | `weekly` bucket |
 |---|---|---|
@@ -250,13 +251,16 @@ there is no retry in that run.
 | `antigravity-3p` | `3p-5h` (`window: "5h"`) | `3p-weekly` (`window: "weekly"`) |
 
 - `usedPct = round((1 - remaining_fraction) * 100, 1)`.
-- `reset_time` equal to the Unix epoch (e.g. `1970-01-01T00:00:00Z`; unused pool) →
-  `resetsAt: null`.
+- An unused pool → `resetsAt: null`. agy before 1.5.30 reports it with `reset_time` equal
+  to the Unix epoch (e.g. `1970-01-01T00:00:00Z`); agy 1.5.30 leaves `reset_time` out
+  (seen in December 2026). A missing `reset_time`, `reset_time: null` and the epoch value
+  all map to `resetsAt: null`.
 - `bankedResets: null`.
 - A record whose buckets are missing, duplicated, report the wrong `window`, or have a
   non-numeric `remaining_fraction` (an integer such as `1` is valid) or a `reset_time` that
-  is not an ISO timestamp with a zone fails alone with `"unexpected response"`. Buckets
-  with other ids are ignored.
+  is present but not an ISO timestamp with a zone (a number, an empty string, a string
+  without a zone) fails alone with `"unexpected response"`. Buckets with other ids are
+  ignored.
 - Credentials live in the desktop keyring. After a reboot, before the user logs in to
   the desktop, this fails (accepted); the card going stale is the reminder.
 - Errors (both records): binary missing → `"command not found"`; deadline → `"timed out"`;

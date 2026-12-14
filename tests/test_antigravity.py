@@ -34,6 +34,7 @@ HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
 BOTH_ACTIVE = FIXTURES / "antigravity_usage.json"
 THIRD_PARTY_UNUSED = FIXTURES / "antigravity_usage_3p_unused.json"
+THIRD_PARTY_NO_RESET = FIXTURES / "antigravity_usage_3p_no_reset.json"
 GUARD_FAILURE = FIXTURES / "antigravity_usage_guard_failure.json"
 MISSING_BUCKET = FIXTURES / "antigravity_usage_missing_bucket.json"
 STUB = HERE / "stubs" / "fake_agy.py"
@@ -153,6 +154,49 @@ def test_unused_pool_epoch_zero_gives_null_resets_at():
     assert outcomes[THIRD_PARTY].weekly.to_dict() == {"usedPct": 0.0, "resetsAt": None}
 
 
+def test_unused_pool_without_reset_time_gives_null_resets_at():
+    # agy 1.5.30 leaves `reset_time` out of the buckets of an unused pool.
+    document = load(THIRD_PARTY_NO_RESET)
+    assert "reset_time" not in bucket(document, "3p-5h")
+    assert "reset_time" not in bucket(document, "3p-weekly")
+    outcomes = parse_output(THIRD_PARTY_NO_RESET.read_bytes())
+    assert outcomes[GEMINI] == EXPECTED_GEMINI
+    assert outcomes[THIRD_PARTY] == Success(
+        five_hour=Window(0.0, None),
+        weekly=Window(0.0, None),
+    )
+    assert outcomes[THIRD_PARTY].five_hour.to_dict() == {"usedPct": 0.0, "resetsAt": None}
+    assert outcomes[THIRD_PARTY].weekly.to_dict() == {"usedPct": 0.0, "resetsAt": None}
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (lambda b: b.pop("reset_time"), None),
+        (lambda b: b.__setitem__("reset_time", None), None),
+        (lambda b: b.__setitem__("reset_time", "1970-01-01T00:00:00Z"), None),
+        (lambda b: b.__setitem__("reset_time", "1970-01-01T01:00:00+01:00"), None),
+        (
+            lambda b: b.__setitem__("reset_time", "2026-12-08T21:24:02Z"),
+            utc(2026, 12, 8, 21, 24, 2),
+        ),
+        (
+            lambda b: b.__setitem__("reset_time", "2026-12-08T22:24:02+01:00"),
+            utc(2026, 12, 8, 21, 24, 2),
+        ),
+    ],
+    ids=["missing", "null", "epoch", "epoch-offset", "timestamp", "timestamp-offset"],
+)
+def test_reset_time_to_resets_at(change, expected):
+    document = load()
+    change(bucket(document, "gemini-weekly"))
+    outcomes = parse_output(dumped(document))
+    assert outcomes[GEMINI] == Success(
+        five_hour=EXPECTED_GEMINI.five_hour, weekly=Window(41.0, expected)
+    )
+    assert outcomes[THIRD_PARTY] == EXPECTED_3P
+
+
 def test_guard_failure_fixture_fails_both_records():
     assert parse_output(GUARD_FAILURE.read_bytes()) == {GEMINI: UNEXPECTED, THIRD_PARTY: UNEXPECTED}
 
@@ -226,9 +270,11 @@ def drop_bucket(document, bucket_id):
         (lambda d: bucket(d, "3p-5h").pop("remaining_fraction"), THIRD_PARTY),
         (lambda d: bucket(d, "3p-5h").__setitem__("remaining_fraction", "0.5"), THIRD_PARTY),
         (lambda d: bucket(d, "3p-5h").__setitem__("remaining_fraction", True), THIRD_PARTY),
-        (lambda d: bucket(d, "gemini-weekly").pop("reset_time"), GEMINI),
         (lambda d: bucket(d, "gemini-weekly").__setitem__("reset_time", "soon"), GEMINI),
+        (lambda d: bucket(d, "gemini-weekly").__setitem__("reset_time", ""), GEMINI),
         (lambda d: bucket(d, "gemini-weekly").__setitem__("reset_time", 0), GEMINI),
+        (lambda d: bucket(d, "gemini-weekly").__setitem__("reset_time", 1765230242.0), GEMINI),
+        (lambda d: bucket(d, "gemini-weekly").__setitem__("reset_time", False), GEMINI),
         (
             lambda d: bucket(d, "gemini-weekly").__setitem__("reset_time", "2026-12-08T21:24:02"),
             GEMINI,
@@ -244,9 +290,11 @@ def drop_bucket(document, bucket_id):
         "remaining-missing",
         "remaining-string",
         "remaining-bool",
-        "reset-missing",
         "reset-not-iso",
-        "reset-not-string",
+        "reset-empty-string",
+        "reset-int",
+        "reset-float",
+        "reset-bool",
         "reset-without-zone",
     ],
 )
@@ -257,6 +305,40 @@ def test_bad_bucket_fails_only_its_record(change, failed):
     other = THIRD_PARTY if failed == GEMINI else GEMINI
     assert outcomes[failed] == UNEXPECTED
     assert outcomes[other] == {GEMINI: EXPECTED_GEMINI, THIRD_PARTY: EXPECTED_3P}[other]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda d: drop_bucket(d, "3p-5h"),
+        lambda d: drop_bucket(d, "3p-weekly"),
+        lambda d: d["command"]["data"]["groups"][1]["buckets"].append(
+            copy.deepcopy(bucket(d, "3p-weekly"))
+        ),
+        lambda d: bucket(d, "3p-5h").__setitem__("window", "weekly"),
+        lambda d: bucket(d, "3p-weekly").pop("window"),
+        lambda d: bucket(d, "3p-5h").pop("remaining_fraction"),
+        lambda d: bucket(d, "3p-5h").__setitem__("remaining_fraction", "1"),
+        lambda d: bucket(d, "3p-weekly").__setitem__("remaining_fraction", None),
+        lambda d: bucket(d, "3p-weekly").__setitem__("remaining_fraction", True),
+    ],
+    ids=[
+        "5h-missing",
+        "weekly-missing",
+        "duplicate-bucket",
+        "window-mismatch",
+        "window-missing",
+        "remaining-missing",
+        "remaining-string",
+        "remaining-null",
+        "remaining-bool",
+    ],
+)
+def test_bucket_checks_still_apply_without_reset_time(change):
+    # A bucket with no `reset_time` is still checked for id, window and remaining_fraction.
+    document = load(THIRD_PARTY_NO_RESET)
+    change(document)
+    assert parse_output(dumped(document)) == {GEMINI: EXPECTED_GEMINI, THIRD_PARTY: UNEXPECTED}
 
 
 # --- Process interaction (AC1, AC3, AC5, AC6) ---------------------------------------------

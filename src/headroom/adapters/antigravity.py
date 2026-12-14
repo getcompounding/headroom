@@ -42,7 +42,8 @@ BUCKETS: dict[str, tuple[str, str]] = {
 FIVE_HOUR_WINDOW = "5h"
 WEEKLY_WINDOW = "weekly"
 
-# An unused pool reports this reset time; it means no active window.
+# An unused pool reports this reset time; agy 1.5.30 instead leaves `reset_time` out.
+# Either, or a null `reset_time`, means no active window.
 UNUSED_RESET = datetime(1970, 1, 1, tzinfo=UTC)
 
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
@@ -156,7 +157,9 @@ def _window(buckets: list[dict[str, Any]], bucket_id: str, window: str) -> Windo
     if isinstance(remaining, bool) or not isinstance(remaining, int | float):
         raise ValueError("remaining_fraction is not a number")
     used_pct = round((1 - remaining) * 100, 1)
-    reset = bucket["reset_time"]
+    reset = bucket.get("reset_time")
+    if reset is None:
+        return Window(used_pct=used_pct, resets_at=None)
     if not isinstance(reset, str):
         raise ValueError("reset_time is not a string")
     resets_at = parse_timestamp(reset)
