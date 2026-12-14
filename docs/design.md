@@ -557,8 +557,8 @@ the start-at-login seam (§2.1). The collection schedule is built into the web s
 ## 8. Verification expected of the finished system
 
 - Automated: parser tests from redacted fixtures for each provider (both Antigravity pools,
-  epoch-0 buckets, Codex banked resets, a Codex plan with only a weekly limit), store
-  atomicity/last-good behaviour, collector
+  unused-pool buckets (epoch `reset_time` or none), Codex banked resets, a Codex plan with
+  only a weekly limit), store atomicity/last-good behaviour, collector
   isolation and exit code, refresh cooldown, host check, cross-site `Origin`/`Sec-Fetch-Site`
   rejection.
 - Live (on a real install): all four cards match each tool's own `/usage` or `/quota`
