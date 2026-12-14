@@ -115,17 +115,20 @@ class BankedResets:
 class Success:
     """An adapter's successful outcome for one provider id.
 
-    A success always has both windows (a window's ``resets_at`` may be ``None``).
+    A success always has a weekly window. The 5-hour window is ``None`` when the provider
+    reports none (a plan with only a weekly limit). A window's ``resets_at`` may be ``None``.
     Invalid values raise here, inside the adapter's ``collect()``.
     """
 
-    five_hour: Window
+    five_hour: Window | None
     weekly: Window
     banked_resets: BankedResets | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.five_hour, Window) or not isinstance(self.weekly, Window):
-            raise TypeError("a success needs both windows")
+        if self.five_hour is not None and not isinstance(self.five_hour, Window):
+            raise TypeError("fiveHour is not a Window")
+        if not isinstance(self.weekly, Window):
+            raise TypeError("a success needs a weekly window")
         if self.banked_resets is not None and not isinstance(self.banked_resets, BankedResets):
             raise TypeError("bankedResets is not BankedResets")
 

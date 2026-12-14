@@ -151,6 +151,22 @@ def test_read_round_trips(tmp_path):
     assert store.read_record(state, "codex") == good_record()
 
 
+def test_weekly_only_record_round_trips_and_failure_keeps_null_five_hour(tmp_path):
+    state = store.ensure_state_dir(tmp_path / "state")
+    weekly_only = success_record(
+        "codex",
+        Success(five_hour=None, weekly=Window(41.0, None), banked_resets=None),
+        T0,
+    )
+    store.write_record(state, weekly_only)
+    assert load(state / "codex.json")["fiveHour"] is None
+    assert store.read_record(state, "codex") == weekly_only
+
+    merged = store.write_failure(state, "codex", TIMED_OUT, T1)
+    assert (merged.ok, merged.five_hour, merged.weekly) == (False, None, weekly_only.weekly)
+    assert load(state / "codex.json")["fiveHour"] is None
+
+
 # --- failure merge ---------------------------------------------------------------------
 
 

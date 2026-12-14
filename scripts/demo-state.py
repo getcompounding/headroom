@@ -10,10 +10,11 @@ covers the page states and drives the state screenshots. It writes a Claude Code
 - Claude Code: ``ok: false`` with last good data (``no recent session``, data 2h old); its
   5-hour window has already reset (shown as 100% left, no active window) and its weekly
   value is red (12% left).
-- Codex: healthy (``ok: true``) with an amber 5-hour value (38% left) and two banked
-  resets; its weekly window's reset time has passed (``awaiting update``).
+- Codex: healthy (``ok: true``) on a plan with only a weekly limit (``fiveHour: null``,
+  shown as ``No 5-hour limit``), an amber weekly value (38% left) and two banked resets.
 - Antigravity · Gemini: ``ok: false`` with no data (``unexpected response``).
-- Antigravity · Claude / GPT: the unused pool (0% used, both ``resetsAt`` null).
+- Antigravity · Claude / GPT: an unused 5-hour window (0% used, ``resetsAt`` null) and a
+  weekly window whose reset time has passed (``awaiting update``).
 
 ``--scenario snapshot`` is a realistic healthy moment for the README's screenshot and the GIF:
 all four cards ``ok: true``, updated two minutes ago, every window counting down.
@@ -57,8 +58,8 @@ def demo_state(now: datetime) -> tuple[claude.Feed, list[ProviderRecord]]:
             ok=True,
             fetched_at=now - minutes(4),
             attempted_at=now - minutes(4),
-            five_hour=Window(62.0, now + minutes(72)),
-            weekly=Window(41.0, now - minutes(3)),
+            five_hour=None,
+            weekly=Window(62.0, now + timedelta(days=3, hours=5, minutes=12)),
             banked_resets=BankedResets(2, now + timedelta(days=6)),
             error=None,
         ),
@@ -78,7 +79,7 @@ def demo_state(now: datetime) -> tuple[claude.Feed, list[ProviderRecord]]:
             fetched_at=now - minutes(4),
             attempted_at=now - minutes(4),
             five_hour=Window(0.0, None),
-            weekly=Window(0.0, None),
+            weekly=Window(41.0, now - minutes(3)),
             banked_resets=None,
             error=None,
         ),

@@ -32,6 +32,8 @@ from headroom.platform import linux
 
 HERE = Path(__file__).parent
 FIXTURE = HERE / "fixtures" / "codex_rate_limits.json"
+# A plan with only a weekly limit: primary is the 10080-minute window, secondary is null.
+WEEKLY_ONLY_FIXTURE = HERE / "fixtures" / "codex_rate_limits_weekly_only.json"
 STUB = HERE / "stubs" / "fake_codex.py"
 
 
@@ -46,8 +48,15 @@ EXPECTED = Success(
 )
 
 
-def load_result():
-    return json.loads(FIXTURE.read_text())["result"]
+EXPECTED_WEEKLY_ONLY = Success(
+    five_hour=None,
+    weekly=Window(23.0, utc(2026, 12, 10, 17, 30, 0)),
+    banked_resets=BankedResets(1, utc(2026, 12, 20)),
+)
+
+
+def load_result(fixture=FIXTURE):
+    return json.loads(fixture.read_text())["result"]
 
 
 # --- Parser (AC1) -----------------------------------------------------------------------
@@ -108,8 +117,49 @@ def test_missing_or_empty_credits_give_null_banked_resets(credits):
     assert parse_reply(result).banked_resets is None
 
 
-def mutated(change):
+# --- Weekly-only plans (issue #6) --------------------------------------------------------
+
+
+def test_weekly_only_fixture_maps_to_success_without_five_hour():
+    outcome = parse_reply(load_result(WEEKLY_ONLY_FIXTURE))
+    assert outcome == EXPECTED_WEEKLY_ONLY
+    assert outcome.weekly.to_dict() == {"usedPct": 23.0, "resetsAt": "2026-12-10T17:30:00Z"}
+    # Only the available credit counts; availableCount (4) is not trusted.
+    assert outcome.banked_resets.to_dict() == {"count": 1, "nextExpiresAt": "2026-12-20T00:00:00Z"}
+
+
+def test_weekly_only_with_weekly_in_secondary_slot():
+    result = load_result(WEEKLY_ONLY_FIXTURE)
+    limits = result["rateLimits"]
+    limits["primary"], limits["secondary"] = None, limits["primary"]
+    assert parse_reply(result) == EXPECTED_WEEKLY_ONLY
+
+
+def test_weekly_only_with_missing_slot():
+    result = load_result(WEEKLY_ONLY_FIXTURE)
+    del result["rateLimits"]["secondary"]
+    assert parse_reply(result) == EXPECTED_WEEKLY_ONLY
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda limits: limits.pop("primary"),
+        lambda limits: limits.__setitem__("primary", None),
+    ],
+    ids=["five-hour-missing", "five-hour-null"],
+)
+def test_full_reply_without_five_hour_window_is_weekly_only(change):
     result = load_result()
+    change(result["rateLimits"])
+    outcome = parse_reply(result)
+    assert outcome == Success(
+        five_hour=None, weekly=EXPECTED.weekly, banked_resets=EXPECTED.banked_resets
+    )
+
+
+def mutated(change, fixture=FIXTURE):
+    result = load_result(fixture)
     change(result)
     return result
 
@@ -121,10 +171,25 @@ def mutated(change):
         [],
         mutated(lambda r: r.pop("rateLimits")),
         mutated(lambda r: r.__setitem__("rateLimits", None)),
-        mutated(lambda r: r["rateLimits"].pop("primary")),
         mutated(lambda r: r["rateLimits"].pop("secondary")),
+        mutated(lambda r: r["rateLimits"].__setitem__("secondary", None)),
+        mutated(lambda r: r["rateLimits"].update(primary=None, secondary=None)),
+        mutated(lambda r: r["rateLimits"].__setitem__("primary", "5h")),
         mutated(lambda r: r["rateLimits"]["primary"].__setitem__("windowDurationMins", 60)),
+        mutated(lambda r: r["rateLimits"]["primary"].pop("windowDurationMins")),
         mutated(lambda r: r["rateLimits"]["secondary"].__setitem__("windowDurationMins", 300)),
+        mutated(lambda r: r["rateLimits"]["primary"].__setitem__("windowDurationMins", 10080)),
+        mutated(lambda r: r.pop("rateLimits"), WEEKLY_ONLY_FIXTURE),
+        mutated(lambda r: r["rateLimits"].__setitem__("primary", None), WEEKLY_ONLY_FIXTURE),
+        mutated(
+            lambda r: r["rateLimits"]["primary"].__setitem__("windowDurationMins", 60),
+            WEEKLY_ONLY_FIXTURE,
+        ),
+        mutated(
+            lambda r: r["rateLimits"].__setitem__("secondary", dict(r["rateLimits"]["primary"])),
+            WEEKLY_ONLY_FIXTURE,
+        ),
+        mutated(lambda r: r["rateLimits"]["primary"].pop("usedPercent"), WEEKLY_ONLY_FIXTURE),
         mutated(lambda r: r["rateLimits"]["primary"].pop("usedPercent")),
         mutated(lambda r: r["rateLimits"]["primary"].__setitem__("usedPercent", "62")),
         mutated(lambda r: r["rateLimits"]["primary"].__setitem__("resetsAt", "soon")),
@@ -137,10 +202,19 @@ def mutated(change):
         "result-list",
         "rateLimits-missing",
         "rateLimits-null",
-        "primary-missing",
-        "secondary-missing",
+        "only-five-hour-secondary-missing",
+        "only-five-hour-secondary-null",
+        "no-windows",
+        "window-not-object",
         "unknown-duration",
-        "duplicate-duration",
+        "duration-missing",
+        "duplicate-five-hour",
+        "duplicate-weekly",
+        "weekly-only-rateLimits-missing",
+        "weekly-only-weekly-null",
+        "weekly-only-unknown-duration",
+        "weekly-only-duplicate-weekly",
+        "weekly-only-usedPercent-missing",
         "usedPercent-missing",
         "usedPercent-string",
         "resetsAt-string",
@@ -162,8 +236,8 @@ def stub_adapter(mode, *extra, deadline=5.0):
     )
 
 
-def write_reply(tmp_path, change=None):
-    message = json.loads(FIXTURE.read_text())
+def write_reply(tmp_path, change=None, fixture=FIXTURE):
+    message = json.loads(fixture.read_text())
     if change is not None:
         message = copy.deepcopy(message)
         change(message["result"])
@@ -178,6 +252,12 @@ def test_stub_reply_is_success_and_ignores_other_messages(tmp_path):
     # blank line before the id-2 reply.
     outcome = stub_adapter("reply", write_reply(tmp_path)).collect()
     assert outcome == {"codex": EXPECTED}
+
+
+@pytest.mark.linux
+def test_stub_weekly_only_reply_is_success(tmp_path):
+    reply = write_reply(tmp_path, fixture=WEEKLY_ONLY_FIXTURE)
+    assert stub_adapter("reply", reply).collect() == {"codex": EXPECTED_WEEKLY_ONLY}
 
 
 @pytest.mark.linux
@@ -217,7 +297,7 @@ def test_process_error_cases(tmp_path, mode, error):
         lambda r: r.pop("rateLimits"),
         lambda r: r["rateLimits"].pop("secondary"),
     ],
-    ids=["missing-rateLimits", "missing-window"],
+    ids=["missing-rateLimits", "missing-weekly"],
 )
 def test_process_malformed_reply_is_unexpected_response(tmp_path, change):
     assert stub_adapter("reply", write_reply(tmp_path, change)).fetch() == Failure(
@@ -314,6 +394,12 @@ def test_fake_platform_conversation_gives_success():
     sent = [json.loads(line) for line in child.sent.decode().splitlines()]
     assert sent == list(codex.REQUESTS)
     assert child.closed == 1
+
+
+def test_fake_platform_weekly_only_reply_gives_success():
+    reply = json.loads(WEEKLY_ONLY_FIXTURE.read_text())
+    fake = FakePlatform(child=FakeChild(scripted(REPLY_1, reply)))
+    assert CodexAdapter(platform=fake).collect() == {"codex": EXPECTED_WEEKLY_ONLY}
 
 
 @pytest.mark.parametrize(

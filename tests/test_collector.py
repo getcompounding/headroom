@@ -134,6 +134,41 @@ def test_runner_isolates_adapters_and_writes_each_record(tmp_path):
     )
 
 
+def test_weekly_only_success_and_later_failure_keep_null_five_hour(tmp_path):
+    """A plan with only a weekly limit (issue #6): ``fiveHour`` is ``null`` on success, and
+    a later failure keeps that ``null`` like the other retained fields."""
+    state = tmp_path / "state"
+    weekly_only = Success(
+        five_hour=None,
+        weekly=Window(23.0, datetime(2026, 12, 10, 17, 30, tzinfo=UTC)),
+        banked_resets=BankedResets(1, datetime(2026, 12, 20, tzinfo=UTC)),
+    )
+    code, log = run_collect(
+        [FakeAdapter(["codex"], result={"codex": weekly_only})], state, clock=lambda: EARLIER
+    )
+    assert (code, log) == (0, "codex ok\n")
+    first = read(state, "codex")
+    assert first == {
+        "provider": "codex",
+        "ok": True,
+        "fetchedAt": "2026-12-03T18:00:00Z",
+        "attemptedAt": "2026-12-03T18:00:00Z",
+        "fiveHour": None,
+        "weekly": {"usedPct": 23.0, "resetsAt": "2026-12-10T17:30:00Z"},
+        "bankedResets": {"count": 1, "nextExpiresAt": "2026-12-20T00:00:00Z"},
+        "error": None,
+    }
+
+    code, log = run_collect([FakeAdapter(["codex"], result={"codex": Failure(TIMED_OUT)})], state)
+    assert (code, log) == (0, "codex timed out\n")
+    failed = read(state, "codex")
+    assert failed["ok"] is False and failed["error"] == "timed out"
+    assert failed["attemptedAt"] == "2026-12-03T19:00:00Z"
+    for key in ("fetchedAt", "fiveHour", "weekly", "bankedResets"):
+        assert failed[key] == first[key], key
+    assert failed["fiveHour"] is None
+
+
 @pytest.mark.parametrize(
     "result",
     [None, ["not", "a", "mapping"], {"x": "free text error"}, {"x": {"ok": True}}],
@@ -163,7 +198,8 @@ class MalformedSuccessAdapter:
     ("build", "exc_type"),
     [
         (lambda: Success(Window(10, "2026-12-03T20:00:00Z"), Window(20, None)), "TypeError"),
-        (lambda: Success(None, Window(20, None)), "TypeError"),
+        (lambda: Success(Window(10, None), None), "TypeError"),
+        (lambda: Success({"usedPct": 10, "resetsAt": None}, Window(20, None)), "TypeError"),
         (lambda: Success(Window("10", None), Window(20, None)), "TypeError"),
         (lambda: Success(Window(10, datetime(2026, 12, 3, 20)), Window(20, None)), "ValueError"),
         (
@@ -175,7 +211,14 @@ class MalformedSuccessAdapter:
             "ValueError",
         ),
     ],
-    ids=["string-resets-at", "missing-window", "string-pct", "naive-datetime", "zero-banked"],
+    ids=[
+        "string-resets-at",
+        "missing-weekly",
+        "five-hour-not-window",
+        "string-pct",
+        "naive-datetime",
+        "zero-banked",
+    ],
 )
 def test_malformed_success_is_isolated(tmp_path, build, exc_type):
     state = tmp_path / "state"

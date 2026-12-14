@@ -353,6 +353,16 @@ button:focus-visible {
   letter-spacing: -0.02em;
 }
 
+/* "No 5-hour limit" in the 5-hour value slot: muted text at the number's line height,
+   so the card keeps its height. */
+.big.absent {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 44px;
+}
+
 .small {
   font-size: 20px;
 }

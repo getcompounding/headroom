@@ -37,15 +37,16 @@ def test_demo_state_covers_every_page_state(tmp_path):
 
     codex = records["codex"]
     assert codex.ok and codex.banked_resets.count == 2
-    assert 15 <= round(100 - codex.five_hour.used_pct) <= 40  # amber
-    assert codex.weekly.resets_at < now  # awaiting update
+    assert codex.fetched_at is not None and codex.five_hour is None  # No 5-hour limit
+    assert 15 <= round(100 - codex.weekly.used_pct) <= 40  # amber
+    assert codex.weekly.resets_at > now  # counting down
 
     gemini = records["antigravity-gemini"]
     assert not gemini.ok and gemini.fetched_at is None and gemini.five_hour is None
 
     third = records["antigravity-3p"]
-    assert third.ok and third.five_hour.resets_at is None and third.weekly.resets_at is None
-    assert third.five_hour.used_pct == 0.0
+    assert third.ok and third.five_hour == Window(0.0, None)  # No active window
+    assert third.weekly.resets_at < now  # awaiting update
 
     client = TestClient(
         web.create_app(web.Settings(), tmp_path / "demo"), base_url="http://127.0.0.1:8787"
