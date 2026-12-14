@@ -1,3 +1,4 @@
+import dataclasses
 import logging
 import subprocess
 import sys
@@ -105,6 +106,19 @@ def test_usage_returns_four_records_in_card_order(state_dir):
     assert body["providers"][1] == record("codex").to_dict()
     assert body["collectIntervalSec"] == 600
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_weekly_only_record_is_served_with_null_five_hour(state_dir):
+    # A plan with only a weekly limit (issue #6): served as stored, fiveHour null, still ok.
+    weekly_only = dataclasses.replace(record("codex"), five_hour=None)
+    store.write_record(state_dir, weekly_only)
+    client, _, _ = make_client(state_dir)
+
+    served = client.get("/api/usage").json()["providers"][1]
+
+    assert served == weekly_only.to_dict()
+    assert served["ok"] is True and served["fiveHour"] is None
+    assert served["weekly"] is not None and served["bankedResets"]["count"] == 2
 
 
 @pytest.mark.parametrize(

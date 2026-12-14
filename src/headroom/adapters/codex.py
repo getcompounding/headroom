@@ -107,18 +107,24 @@ def _parse_result(result: Any) -> Success:
     if not isinstance(rate_limits, dict):
         raise ValueError("rateLimits is not an object")
 
+    # A slot that is missing or null holds no window. Any other slot must be a window
+    # with a known duration, so a 5-hour window in a shape we don't recognise is never
+    # mistaken for a plan without one.
     windows: dict[int, Window] = {}
     for key in ("primary", "secondary"):
         raw = rate_limits.get(key)
-        if not isinstance(raw, dict):
+        if raw is None:
             continue
+        if not isinstance(raw, dict):
+            raise ValueError("window is not an object")
         mins = raw.get("windowDurationMins")
         if not _is_number(mins) or mins not in (FIVE_HOUR_MINS, WEEKLY_MINS):
-            continue
+            raise ValueError("unknown window duration")
         if mins in windows:
             raise ValueError("two windows with the same duration")
         windows[mins] = _parse_window(raw)
-    five_hour = windows[FIVE_HOUR_MINS]
+    # The weekly window is required; plans with only a weekly limit have no 5-hour window.
+    five_hour = windows.get(FIVE_HOUR_MINS)
     weekly = windows[WEEKLY_MINS]
 
     return Success(five_hour=five_hour, weekly=weekly, banked_resets=_parse_banked(result))

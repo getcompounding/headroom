@@ -1,0 +1,57 @@
+{
+  "id": 2,
+  "result": {
+    "ordinaryUsageAllowed": true,
+    "rateLimits": {
+      "limitId": "codex",
+      "limitName": null,
+      "normalModelSlug": null,
+      "primary": { "usedPercent": 23, "windowDurationMins": 10080, "resetsAt": 1796923800 },
+      "secondary": null,
+      "credits": { "hasCredits": false, "unlimited": false, "balance": "0" },
+      "individualLimit": null,
+      "spendControlReached": false,
+      "planType": "redacted",
+      "rateLimitReachedType": null
+    },
+    "rateLimitsByLimitId": {
+      "codex": {
+        "limitId": "codex",
+        "limitName": null,
+        "normalModelSlug": null,
+        "primary": { "usedPercent": 23, "windowDurationMins": 10080, "resetsAt": 1796923800 },
+        "secondary": null,
+        "credits": { "hasCredits": false, "unlimited": false, "balance": "0" },
+        "individualLimit": null,
+        "spendControlReached": false,
+        "planType": "redacted",
+        "rateLimitReachedType": null
+      }
+    },
+    "rateLimitResetCredits": {
+      "availableCount": 4,
+      "credits": [
+        {
+          "id": "credit-redacted-1",
+          "resetType": "redacted",
+          "status": "available",
+          "grantedAt": 1795000000,
+          "expiresAt": 1797724800,
+          "title": "redacted",
+          "description": "redacted"
+        },
+        {
+          "id": "credit-redacted-2",
+          "resetType": "redacted",
+          "status": "redeemed",
+          "grantedAt": 1795000000,
+          "expiresAt": 1796515200,
+          "title": "redacted",
+          "description": "redacted"
+        }
+      ]
+    },
+    "accountId": "account-redacted",
+    "rateLimitUpsell": null
+  }
+}

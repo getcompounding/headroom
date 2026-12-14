@@ -105,13 +105,17 @@ provider id; the `claude` record is built from Claude Code's feed file instead (
 - Timestamps: ISO 8601 UTC with `Z`, whole seconds.
 - `usedPct`: float, clamped to 0–100, rounded to one decimal.
 - `resetsAt`: ISO string, or `null` when the provider reports no active window.
+- `weekly` is always present on a success. `fiveHour` is `null` on a success when the
+  provider reports no 5-hour window: a plan with only a weekly limit (Codex, §4.1). The
+  page shows *No 5-hour limit* for it (§6).
 - `bankedResets`: Codex only; `null` for every other provider and for Codex with none available.
 - `fetchedAt`: time of the last **successful** fetch. `attemptedAt`: time of the latest attempt.
   For `claude`, `fetchedAt` is when Claude Code last reported the limits and `attemptedAt`
   is always `null` (no collection is attempted; §4.3).
-- On failure: keep the previous file's `fetchedAt`, `fiveHour`, `weekly` and `bankedResets`;
-  set `ok: false`, `error` to a fixed message and `attemptedAt` to now. With no previous
-  good data, the window fields are `null` and `fetchedAt` is `null`.
+- On failure: keep the previous file's `fetchedAt`, `fiveHour`, `weekly` and `bankedResets`
+  (a `null` `fiveHour` stays `null`); set `ok: false`, `error` to a fixed message and
+  `attemptedAt` to now. With no previous good data, the window fields are `null` and
+  `fetchedAt` is `null`.
 - `error` is one of a fixed set. The collector writes `"timed out"`, `"command not found"`,
   `"command failed"` or `"unexpected response"` (`models.ERRORS`). The web service adds
   `"no data yet"` for a provider whose state file does not exist or cannot be parsed (for
@@ -156,7 +160,8 @@ previous good data" during the failure merge; it never crashes the run.
   the state directory cannot be created, the only line is
   `headroom-collect cannot create state directory (<ExceptionType>)`. No log line includes
   a path.
-- A success has both windows (`resetsAt` may be `null`). An outcome that is not a valid
+- A success always has a weekly window; its 5-hour window may be absent (`null`), for a
+  plan with only a weekly limit. A window's `resetsAt` may be `null`. An outcome that is not a valid
   success or a failure with one of the fixed errors counts as missing
   (`"unexpected response"`, with the exception type when building it raised); outcomes for
   ids the adapter did not declare are ignored.
@@ -194,12 +199,21 @@ when none is running (check after a reboot; §8).
 
 Response (redacted): `result.rateLimits.primary` / `.secondary` each have `usedPercent`,
 `windowDurationMins`, `resetsAt` (epoch seconds). `result.rateLimitResetCredits.credits[]`
-has `status` and `expiresAt` (epoch seconds).
+has `status` and `expiresAt` (epoch seconds). A plan with only a weekly limit reports one
+window: `primary` with `windowDurationMins: 10080` and `secondary: null` (seen with
+codex-cli 0.177.4 in December 2026). Whether such a plan never has a 5-hour window, or only
+reports none until it is first used, is not known; both read the same.
 
 Mapping:
 - Identify windows by `windowDurationMins`: `300` → `fiveHour`, `10080` → `weekly`
-  (look at both `primary` and `secondary`). Missing either, or both windows reporting the
-  same duration → `"unexpected response"`.
+  (look at both `primary` and `secondary`). A slot that is missing or `null` holds no
+  window.
+- The weekly window is required; the 5-hour window is optional. A reply with only the
+  weekly window is a success with `fiveHour: null` (shown as *No 5-hour limit*, §6).
+- A missing weekly window (including a reply with only the 5-hour window), a slot that is
+  not an object or reports any other duration, or both windows reporting the same
+  duration → `"unexpected response"`. Rejecting unknown durations means a 5-hour window
+  in a shape Headroom does not recognise is never shown as *No 5-hour limit*.
 - `usedPct = usedPercent`; `resetsAt = epoch → ISO` (`null` stays `null`).
 - `bankedResets`: credits with `status == "available"`; if any,
   `{"count": len(available), "nextExpiresAt": ISO(min(expiresAt))}`, else `null`.
@@ -214,7 +228,7 @@ Mapping:
   - stdout EOF or child exit before the `id: 2` reply → `"command failed"` (child exit is
     detected even if a leftover grandchild still holds stdout open);
   - a stdout line that is not JSON, a JSON-RPC `error` reply to `id: 1` or `id: 2`, missing
-    `rateLimits`, or a missing window → `"unexpected response"`.
+    `rateLimits`, or a missing weekly window → `"unexpected response"`.
   No attempt is made to recognise a signed-out Codex from its output (stderr is discarded;
   it appears in the journal as `unexpected response`).
 
@@ -442,7 +456,8 @@ Visual reference: the screenshot in the [README](../README.md) and the animation
      trademark note: `static/icons/SOURCES.md`.
   2. 5-hour window: label; large number (~44px Space Grotesk) + `left`/`used` in small
      muted text; countdown on the right (`in 1h 12m`, `in 2d 4h`, `in 12m`); 8px bar;
-     `Resets Today, 8:02 PM` / `Tomorrow, …` / `Mon, Dec 8, …` in muted text.
+     `Resets Today, 8:02 PM` / `Tomorrow, …` / `Mon, Dec 8, …` in muted text. For a
+     record without a 5-hour window, see *No 5-hour limit* under States.
   3. Weekly limit: inset shaded panel; label + ~20px number on one line; 4px bar; reset
      date and countdown on one line in muted text.
 - **Numbers:** whole percentages. `left = Math.round(100 - usedPct)`, `used = 100 - left`,
@@ -470,6 +485,13 @@ Visual reference: the screenshot in the [README](../README.md) and the animation
   - Window `resetsAt: null`: show the percentage as reported (for the unused Antigravity
     pool that is `100% left` / `0% used`) with the label `No active window` in place of the
     countdown and no `Resets …` line.
+  - Record with data (`fetchedAt` not `null`) and `fiveHour: null` (a plan with only a
+    weekly limit, §3, §4.1): the 5-hour value slot reads `No 5-hour limit` in muted text
+    (~15px Inter, at the number's line height so the card keeps its height), with no
+    `left`/`used` word, an empty muted bar, no countdown and no `Resets …` line. The
+    weekly panel, banked resets and attention colours render as usual. This applies to any
+    provider, and also to an `ok: false` record whose kept data has no 5-hour window. A
+    record with no data (`fetchedAt: null`) still shows `—`.
 - **Palette** (dark / light): bg `#0D0E10`/`#F3F3F1`; card `#15171B`/`#FFFFFF`; inset
   `#1D2025`/`#F5F5F2`; border `#272A31`/`#E4E4DF`; text `#ECEDEF`/`#16171A`; muted
   `#9BA0A9`/`#5C616A`; amber `#F5B841`/`#C26A05`; red `#FF6A4D`/`#C42B2B`; accent (logo
@@ -487,8 +509,9 @@ Visual reference: the screenshot in the [README](../README.md) and the animation
   worker. `/api/usage` is never cached.
 - Times are shown in the browser's local time zone and formatted with its locale.
 - **Preview:** `scripts/demo-state.py <dir>` writes an invented Claude Code feed and three
-  invented records covering the states above (stale with a reset window, healthy with
-  banked resets, an amber value and an expired window, no data, unused pool); serve them with `HEADROOM_STATE_DIR=<dir> headroom-web`.
+  invented records covering the states above (stale with a reset window; healthy with
+  no 5-hour limit, an amber weekly value and banked resets; no data; an unused window
+  beside an expired one); serve them with `HEADROOM_STATE_DIR=<dir> headroom-web`.
   `--scenario snapshot` writes a healthy all-OK mix instead, used by
   `scripts/readme-media.mjs` for the README's screenshot and the GIF in
   [how-it-works.md](how-it-works.md).
@@ -530,7 +553,8 @@ the start-at-login seam (§2.1). The collection schedule is built into the web s
 ## 8. Verification expected of the finished system
 
 - Automated: parser tests from redacted fixtures for each provider (both Antigravity pools,
-  epoch-0 buckets, Codex banked resets), store atomicity/last-good behaviour, collector
+  epoch-0 buckets, Codex banked resets, a Codex plan with only a weekly limit), store
+  atomicity/last-good behaviour, collector
   isolation and exit code, refresh cooldown, host check, cross-site `Origin`/`Sec-Fetch-Site`
   rejection.
 - Live (on a real install): all four cards match each tool's own `/usage` or `/quota`

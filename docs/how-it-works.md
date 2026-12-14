@@ -3,8 +3,8 @@
 This page explains what Headroom shows and where its numbers come from. It is for users
 who want to understand their dashboard; the full specification is [design.md](design.md).
 
-Claude Code, Codex and Antigravity each limit how much you can use them in a 5-hour window
-and in a week, and each reports this in a different place. Headroom gathers those limits
+Claude Code, Codex and Antigravity each limit how much you can use them, usually in a
+5-hour window and in a week, and each reports this in a different place. Headroom gathers those limits
 on one page, with a countdown to each reset, so you can see which tool has room before you
 start a task. It runs on your own computer and you open it in a browser. It has no
 accounts, database, cloud service or telemetry.
@@ -14,7 +14,7 @@ accounts, database, cloud service or telemetry.
 | Card | Limits shown | What the machine needs |
 |---|---|---|
 | Claude Code | 5-hour window, weekly limit | Claude Code with a Claude Pro, Max or Ultra subscription, and Headroom's [status-line command](install.md#claude-code-status-line) in its settings |
-| Codex | 5-hour window, weekly limit, banked resets | The `codex` CLI, signed in |
+| Codex | 5-hour window (if the plan has one), weekly limit, banked resets | The `codex` CLI, signed in |
 | Antigravity · Gemini | 5-hour window and weekly limit of the Gemini pool | Antigravity's `agy` CLI, version 1.5.22 or later, signed in |
 | Antigravity · Claude / GPT | 5-hour window and weekly limit of the Claude / GPT pool | (the same `agy` check) |
 
@@ -33,7 +33,8 @@ Each card shows:
 - *Couldn't update · last data 2h ago* if a check fails: the card dims but keeps its last
   good numbers (hover for the reason);
 - *awaiting update* when a reset time has passed but no new data has arrived yet;
-- *No active window* for an Antigravity pool you haven't used recently.
+- *No active window* for an Antigravity pool you haven't used recently;
+- *No 5-hour limit* when the plan reports only a weekly limit, as some Codex plans do.
 
 All four cards are always shown. A tool that isn't installed or signed in gets a dimmed
 card that says *No data yet*; hover over it for the reason, such as `command not found`.

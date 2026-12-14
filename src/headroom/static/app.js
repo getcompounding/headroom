@@ -127,7 +127,8 @@
 
   // Window view model ----------------------------------------------------------
 
-  // kind: "none" (no data), "expired", "inactive" (resetsAt null) or "active"
+  // kind: "none" (no data), "expired", "inactive" (resetsAt null) or "active"; renderFive
+  // adds "absent" (data without a 5-hour window).
   function windowView(win, now) {
     if (!win || typeof win.usedPct !== "number") return { kind: "none" };
     const left = Math.round(100 - win.usedPct);
@@ -156,7 +157,7 @@
 
   function renderValue(numEl, wordEl, fillEl, view) {
     const hasNumber = view.kind === "active" || view.kind === "inactive";
-    setText(numEl, hasNumber ? view.shown + "%" : "—");
+    setText(numEl, hasNumber ? view.shown + "%" : view.placeholder || "—");
     setText(wordEl, hasNumber ? (state.mode === "used" ? "used" : "left") : "");
     wordEl.hidden = !hasNumber;
     setColour(numEl, hasNumber ? view.colour : "c-none");
@@ -164,10 +165,13 @@
     fillEl.style.width = (hasNumber ? view.shown : 0) + "%";
   }
 
-  function renderFive(card, win, now) {
+  // absent: the record has data but no 5-hour window (a plan with only a weekly limit).
+  function renderFive(card, win, now, absent) {
     const box = card.querySelector(".five");
-    const view = windowView(win, now);
-    renderValue(box.querySelector(".big"), box.querySelector(".word"), box.querySelector(".fill"), view);
+    const view = absent ? { kind: "absent", placeholder: "No 5-hour limit" } : windowView(win, now);
+    const big = box.querySelector(".big");
+    renderValue(big, box.querySelector(".word"), box.querySelector(".fill"), view);
+    big.classList.toggle("absent", view.kind === "absent");
     const countdown = box.querySelector(".countdown");
     const line = box.querySelector(".reset-line");
     let countdownText = "";
@@ -248,7 +252,8 @@
     setText(banked, bankedLine);
     banked.hidden = !bankedLine;
 
-    renderFive(card, hasData && record ? record.fiveHour : null, now);
+    const five = hasData && record ? record.fiveHour : null;
+    renderFive(card, five, now, hasData && five === null);
     renderWeekly(card, hasData && record ? record.weekly : null, now);
   }
 
@@ -323,7 +328,7 @@
         renderCard(card, record, now);
       } else {
         // Before the first response: show placeholders without the failure styling.
-        renderFive(card, null, now);
+        renderFive(card, null, now, false);
         renderWeekly(card, null, now);
         card.querySelector(".banked").hidden = true;
       }
