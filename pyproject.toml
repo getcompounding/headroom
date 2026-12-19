@@ -20,7 +20,7 @@ headroom-web = "headroom.web:main"
 dev = [
     "httpx2>=2.18.0",
     "pytest>=8",
-    "ruff>=0.8",
+    "ruff>=0.17.7",
 ]
 
 [build-system]
